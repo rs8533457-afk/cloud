@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Cloud Storage - Demo</title>
+    <style>
+      body{font-family:Arial,Helvetica,sans-serif;margin:20px}
+      input,button{margin:4px}
+      #files{margin-top:12px}
+    </style>
+  </head>
+  <body>
+    <h2>Cloud Storage (Demo)</h2>
+    <div id="auth">
+      <input id="email" placeholder="email" />
+      <input id="password" type="password" placeholder="password" />
+      <button id="register">Register</button>
+      <button id="login">Login</button>
+    </div>
+
+    <div id="uploader" style="display:none">
+      <div>Logged in as <span id="who"></span> <button id="logout">Logout</button></div>
+      <input type="file" id="file" />
+      <button id="upload">Upload</button>
+      <div id="files"></div>
+    </div>
+
+    <script>
+      const api = '';
+      function setToken(t){ localStorage.setItem('token', t); }
+      function getToken(){ return localStorage.getItem('token'); }
+
+      document.getElementById('register').onclick = async () => {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const r = await fetch(api + '/auth/register', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+        const j = await r.json(); if (j.token){ setToken(j.token); showUploader(); }
+        else alert(JSON.stringify(j));
+      };
+      document.getElementById('login').onclick = async () => {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const r = await fetch(api + '/auth/login', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+        const j = await r.json(); if (j.token){ setToken(j.token); showUploader(); } else alert(JSON.stringify(j));
+      };
+
+      document.getElementById('logout').onclick = () => { localStorage.removeItem('token'); location.reload(); };
+
+      document.getElementById('upload').onclick = async () => {
+        const f = document.getElementById('file').files[0]; if(!f) return alert('pick file');
+        const fd = new FormData(); fd.append('file', f);
+        const r = await fetch(api + '/upload', {method:'POST', headers: { 'Authorization': 'Bearer ' + getToken() }, body: fd});
+        const j = await r.json(); if (j.id) { alert('uploaded'); listFiles(); } else alert(JSON.stringify(j));
+      };
+
+      async function listFiles(){
+        const r = await fetch(api + '/files', {headers: { 'Authorization': 'Bearer ' + getToken() }});
+        const arr = await r.json(); const el = document.getElementById('files'); el.innerHTML='';
+        arr.forEach(f => { const a = document.createElement('a'); a.href = api + f.url; a.textContent = f.filename; a.target = '_blank'; el.appendChild(a); el.appendChild(document.createElement('br')); });
+      }
+
+      function showUploader(){ document.getElementById('auth').style.display='none'; document.getElementById('uploader').style.display='block'; document.getElementById('who').textContent = atob(getToken().split('.')[1] ? getToken().split('.')[1] : ''); listFiles(); }
+
+      if (getToken()) showUploader();
+    </script>
+  </body>
+</html>
